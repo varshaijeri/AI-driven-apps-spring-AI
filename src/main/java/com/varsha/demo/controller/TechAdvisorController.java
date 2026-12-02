@@ -6,12 +6,16 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/advisor")
@@ -19,9 +23,12 @@ public class TechAdvisorController {
     private  final ChatClient chatClient;
     private final ChatClient chatClientwithDefaultPersona;
 
+    @Value("classpath:/prompts/tourist-prompt.st")
+    private Resource touristPrompt;
+
     public TechAdvisorController(ChatClient.Builder builder) {
         this.chatClient = builder.build();
-        this.chatClientwithDefaultPersona = builder
+        this.chatClientwithDefaultPersona = builder.clone()
                 .defaultSystem("You are support chat bot helping with user issues on their devices")
                 .build();
     }
@@ -49,6 +56,34 @@ public class TechAdvisorController {
                 .user(question)
                 .call()
                 .content();
+    }
+
+    @GetMapping("prompt-variable")
+    public String promptVariable(@RequestParam String language, @RequestParam String task){
+        PromptTemplate promptTemplate = new PromptTemplate("""
+                Give me a short code snippet of {language} 
+                which does this task - {task}""");
+        Prompt prompt = promptTemplate.create(Map.of(
+                "language", language,
+                "task", task
+        ));
+
+        return "<pre>"+chatClient.prompt(prompt)
+                .call()
+                .content()+"</pre>";
+    }
+
+    @GetMapping("/external-prompt-file")
+    public String externalPromptFile(@RequestParam String days,@RequestParam String destination,@RequestParam String preferences){
+        PromptTemplate promptTemplate = new PromptTemplate(touristPrompt);
+        Prompt prompt = promptTemplate.create(Map.of("days", days,
+                "destination",destination,
+                "preferences",preferences
+                ));
+
+        return "<pre>"+chatClient.prompt(prompt)
+                .call()
+                .content()+"</pre>";
     }
 
     @GetMapping("/conversation-history")
